@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import {
   LoadingSkeleton,
@@ -37,7 +38,12 @@ import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
 
 export function Pricing() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isWisglow = useSystemConfigStore(
+    (state) =>
+      state.config.systemName === 'Wisglow Token' &&
+      state.config.currency.quotaDisplayType === 'CNY'
+  )
   const [selectedModelName, setSelectedModelName] = useState<string | null>(
     null
   )
@@ -188,8 +194,24 @@ export function Pricing() {
               })}
             </p>
             <p className='text-muted-foreground/60 mx-auto mt-2 max-w-2xl text-xs leading-relaxed sm:text-sm'>
-              {t(
-                'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
+              {isWisglow ? (
+                <>
+                  {i18n.language.startsWith('zh')
+                    ? '提供 DeepSeek 大模型 API 调用服务，用于智能对话、文本生成、内容总结和代码编写。价格以人民币计，按实际使用的 Token 扣费。'
+                    : 'DeepSeek AI model API services for conversations, text generation, summaries, and coding. Prices are in CNY and charged by actual token usage.'}{' '}
+                  <a
+                    href='/wallet'
+                    className='text-foreground underline underline-offset-2'
+                  >
+                    {i18n.language.startsWith('zh')
+                      ? '充值购买服务'
+                      : 'Add funds'}
+                  </a>
+                </>
+              ) : (
+                t(
+                  'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
+                )
               )}
             </p>
             <SearchBar

@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/tooltip'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import {
   formatCurrency,
@@ -83,6 +84,28 @@ interface RechargeFormCardProps {
   enableWaffoPancakeTopup?: boolean
 }
 
+function wisglowText(
+  enabled: boolean,
+  zh: boolean,
+  chinese: string,
+  english: string,
+  fallback: string
+): string {
+  if (!enabled) return fallback
+  return zh ? chinese : english
+}
+
+function wisglowCreditText(zh: boolean, oneToOne: boolean): string {
+  if (zh) {
+    return oneToOne
+      ? '充值 1 元到账 1 元。'
+      : '支付成功后，所选充值金额将计入账户余额。'
+  }
+  return oneToOne
+    ? 'Each ¥1 purchased adds ¥1 to your account balance. '
+    : 'The selected amount is credited after successful payment. '
+}
+
 export function RechargeFormCard({
   topupInfo,
   presetAmounts,
@@ -112,7 +135,15 @@ export function RechargeFormCard({
   onWaffoMethodSelect,
   enableWaffoPancakeTopup,
 }: RechargeFormCardProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const systemName = useSystemConfigStore((state) => state.config.systemName)
+  const currencyType = useSystemConfigStore(
+    (state) => state.config.currency.quotaDisplayType
+  )
+  const isWisglow = systemName === 'Wisglow Token' && currencyType === 'CNY'
+  const zh = i18n.language.startsWith('zh')
+  const formatPayment = (amount: number) =>
+    isWisglow ? `¥${formatCurrency(amount)}` : formatCurrency(amount)
   const [localAmount, setLocalAmount] = useState(topupAmount.toString())
 
   useEffect(() => {
@@ -196,8 +227,20 @@ export function RechargeFormCard({
 
   return (
     <TitledCard
-      title={t('Add Funds')}
-      description={t('Choose an amount and payment method')}
+      title={wisglowText(
+        isWisglow,
+        zh,
+        '购买 AI 模型 API 调用服务',
+        'Purchase AI model API services',
+        t('Add Funds')
+      )}
+      description={wisglowText(
+        isWisglow,
+        zh,
+        '选择充值金额和支付方式，金额单位为人民币（元）',
+        'Choose an amount and payment method (CNY)',
+        t('Choose an amount and payment method')
+      )}
       icon={<WalletCards className='h-4 w-4' />}
       iconTone='success'
       disableHoverEffect
@@ -216,6 +259,28 @@ export function RechargeFormCard({
       }
       contentClassName='space-y-4 sm:space-y-6'
     >
+      {isWisglow && hasAnyTopup && (
+        <div className='bg-muted/30 rounded-lg border p-3 text-sm leading-6 sm:p-4'>
+          <p className='font-medium'>
+            {zh
+              ? 'Wisglow Token · DeepSeek 大模型 API 调用服务'
+              : 'Wisglow Token · DeepSeek AI model API services'}
+          </p>
+          <p className='text-muted-foreground mt-1'>
+            {wisglowCreditText(zh, priceRatio === 1 && usdExchangeRate === 1)}
+            {zh
+              ? '余额用于调用 deepseek-flash、deepseek-v4-pro 等平台已开放的模型，按实际消耗的 Token 扣费。'
+              : 'Use your balance to call available models such as deepseek-flash and deepseek-v4-pro. Charges are based on actual token usage.'}{' '}
+            <a
+              href='/pricing'
+              className='text-foreground underline underline-offset-2'
+            >
+              {zh ? '查看模型与价格' : 'View models and prices'}
+            </a>
+          </p>
+        </div>
+      )}
+
       {/* Online Topup Section */}
       {hasAnyTopup ? (
         <div className='space-y-4 sm:space-y-6'>
@@ -257,7 +322,9 @@ export function RechargeFormCard({
                         >
                           <div className='flex w-full items-center justify-between'>
                             <div className='text-base font-semibold sm:text-lg'>
-                              {formatNumber(displayValue)}
+                              {isWisglow
+                                ? `¥${formatNumber(displayValue)}`
+                                : formatNumber(displayValue)}
                             </div>
                             {hasDiscount && (
                               <div className='text-xs font-medium text-green-600'>
@@ -271,8 +338,8 @@ export function RechargeFormCard({
                                 t={t}
                                 i18nKey='Pay {{amount}} <savings>• Save {{saved}}</savings>'
                                 values={{
-                                  amount: formatCurrency(actualPrice),
-                                  saved: formatCurrency(savedAmount),
+                                  amount: formatPayment(actualPrice),
+                                  saved: formatPayment(savedAmount),
                                 }}
                                 components={{
                                   savings: <span className='text-green-600' />,
@@ -280,7 +347,7 @@ export function RechargeFormCard({
                               />
                             ) : (
                               t('Pay {{amount}}', {
-                                amount: formatCurrency(actualPrice),
+                                amount: formatPayment(actualPrice),
                               })
                             )}
                           </div>
@@ -296,18 +363,39 @@ export function RechargeFormCard({
                   htmlFor='topup-amount'
                   className='text-muted-foreground text-xs font-medium tracking-wider uppercase'
                 >
-                  {t('Custom Amount')}
+                  {wisglowText(
+                    isWisglow,
+                    zh,
+                    '自定义充值金额（人民币）',
+                    'Custom amount (CNY)',
+                    t('Custom Amount')
+                  )}
                 </Label>
                 <div className='grid grid-cols-[minmax(0,1fr)_minmax(110px,0.55fr)] gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center'>
-                  <Input
-                    id='topup-amount'
-                    type='number'
-                    value={localAmount}
-                    onChange={(e) => handleAmountChange(e.target.value)}
-                    min={minTopup}
-                    placeholder={t('Minimum {{amount}}', { amount: minTopup })}
-                    className='h-9 text-base sm:h-10 sm:text-lg'
-                  />
+                  <div className='relative min-w-0'>
+                    {isWisglow && (
+                      <span
+                        aria-hidden='true'
+                        className='text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center text-base'
+                      >
+                        ¥
+                      </span>
+                    )}
+                    <Input
+                      id='topup-amount'
+                      type='number'
+                      value={localAmount}
+                      onChange={(e) => handleAmountChange(e.target.value)}
+                      min={minTopup}
+                      placeholder={t('Minimum {{amount}}', {
+                        amount: minTopup,
+                      })}
+                      className={cn(
+                        'h-9 text-base sm:h-10 sm:text-lg',
+                        isWisglow && 'pl-8'
+                      )}
+                    />
+                  </div>
                   <div className='bg-muted/30 flex min-h-9 items-center justify-between gap-2 rounded-md border px-3 lg:min-w-52'>
                     <span className='text-muted-foreground truncate text-xs'>
                       {t('Amount to pay:')}
@@ -316,7 +404,7 @@ export function RechargeFormCard({
                       <Skeleton className='h-5 w-16' />
                     ) : (
                       <span className='text-sm font-semibold'>
-                        {formatCurrency(paymentAmount)}
+                        {formatPayment(paymentAmount)}
                       </span>
                     )}
                   </div>

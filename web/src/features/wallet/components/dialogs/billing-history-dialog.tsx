@@ -47,6 +47,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { useBillingHistory } from '../../hooks/use-billing-history'
 import {
@@ -65,6 +66,11 @@ export function BillingHistoryDialog({
   onOpenChange,
 }: BillingHistoryDialogProps) {
   const { t } = useTranslation()
+  const isWisglow = useSystemConfigStore(
+    (state) =>
+      state.config.systemName === 'Wisglow Token' &&
+      state.config.currency.quotaDisplayType === 'CNY'
+  )
   const {
     records,
     total,
@@ -260,6 +266,11 @@ export function BillingHistoryDialog({
                             {t('Payment')}
                           </Label>
                           <div className='text-sm font-semibold text-red-600'>
+                            {isWisglow &&
+                            (record.payment_method === 'alipay' ||
+                              record.payment_method === 'wxpay')
+                              ? '¥'
+                              : ''}
                             {formatNumber(record.money)}
                           </div>
                         </div>

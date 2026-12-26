@@ -27,6 +27,7 @@ import { isLikelyHtml } from '@/lib/content-format'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { CTA, Features, Hero, HowItWorks, Stats } from './components'
+import { CustomHomeContent } from './components/live-product-catalog'
 import { useHomePageContent } from './hooks'
 
 export function Home() {
@@ -97,12 +98,16 @@ export function Home() {
     if (contentIsHtml) {
       return (
         <PublicLayout showMainContainer={false}>
-          <RichContent
-            mode='html'
-            htmlVariant='isolated'
-            content={content}
-            className='custom-home-content'
-          />
+          {content.includes('id="wisglow-live-products"') ? (
+            <CustomHomeContent content={content} />
+          ) : (
+            <RichContent
+              mode='html'
+              htmlVariant='isolated'
+              content={content}
+              className='custom-home-content'
+            />
+          )}
         </PublicLayout>
       )
     }

@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatLocalCurrencyAmount } from '@/lib/currency'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DEFAULT_DISCOUNT_RATE } from '../../constants'
 import { formatCurrency, getPaymentIcon } from '../../lib'
@@ -61,7 +62,18 @@ export function PaymentConfirmDialog({
   discountRate = DEFAULT_DISCOUNT_RATE,
   usdExchangeRate = 1,
 }: PaymentConfirmDialogProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const systemName = useSystemConfigStore((state) => state.config.systemName)
+  const currencyType = useSystemConfigStore(
+    (state) => state.config.currency.quotaDisplayType
+  )
+  const isWisglow =
+    systemName === 'Wisglow Token' &&
+    currencyType === 'CNY' &&
+    (paymentMethod?.type === 'alipay' || paymentMethod?.type === 'wxpay')
+  const zh = i18n.language.startsWith('zh')
+  const formatPayment = (amount: number) =>
+    isWisglow ? `¥${formatCurrency(amount)}` : formatCurrency(amount)
   const hasDiscount = discountRate > 0 && discountRate < 1 && paymentAmount > 0
   const originalAmount = hasDiscount ? paymentAmount / discountRate : 0
   const discountAmount = hasDiscount ? originalAmount - paymentAmount : 0
@@ -79,6 +91,23 @@ export function PaymentConfirmDialog({
         </AlertDialogHeader>
 
         <div className='space-y-3 py-3 sm:space-y-4 sm:py-4'>
+          {isWisglow && (
+            <div className='bg-muted/30 space-y-1 rounded-lg border p-3'>
+              <p className='text-muted-foreground text-xs'>
+                {zh ? '购买服务' : 'Service'}
+              </p>
+              <p className='font-medium'>
+                {zh
+                  ? 'Wisglow Token AI 模型调用服务充值'
+                  : 'Wisglow Token AI model API service top-up'}
+              </p>
+              <p className='text-muted-foreground text-sm leading-5'>
+                {zh
+                  ? '充值余额用于调用 DeepSeek 等大模型 API，按实际消耗的 Token 扣费。'
+                  : 'Your balance pays for DeepSeek and other AI model API calls based on actual token usage.'}
+              </p>
+            </div>
+          )}
           <div className='flex items-center justify-between'>
             <span className='text-muted-foreground text-sm'>
               {t('Topup Amount')}
@@ -101,11 +130,11 @@ export function PaymentConfirmDialog({
             ) : (
               <div className='flex items-baseline gap-2'>
                 <span className='text-2xl font-semibold'>
-                  {formatCurrency(paymentAmount)}
+                  {formatPayment(paymentAmount)}
                 </span>
                 {hasDiscount && (
                   <span className='text-muted-foreground text-sm line-through'>
-                    {formatCurrency(originalAmount)}
+                    {formatPayment(originalAmount)}
                   </span>
                 )}
               </div>
@@ -117,7 +146,7 @@ export function PaymentConfirmDialog({
               <div className='flex items-center justify-between text-sm'>
                 <span className='text-muted-foreground'>{t('You save')}</span>
                 <span className='font-semibold text-green-600'>
-                  {formatCurrency(discountAmount)}
+                  {formatPayment(discountAmount)}
                 </span>
               </div>
             </div>
