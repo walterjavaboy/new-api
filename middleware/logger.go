@@ -34,8 +34,12 @@ func SetUpLogger(server *gin.Engine) {
 			path := param.Path
 			// OAuth callbacks carry one-time codes and state in the query string.
 			// Redact the log value only; the handler still needs the original query.
+			requestPath := param.Request.URL.Path
 			if strings.HasPrefix(path, "/api/oauth/") || strings.HasPrefix(path, "/oauth/") {
 				path, _, _ = strings.Cut(path, "?")
+			} else if requestPath == "/api/user/epay/notify" || requestPath == "/api/subscription/epay/notify" || requestPath == "/api/subscription/epay/return" {
+				// Payment callbacks contain reusable signed parameters.
+				path = param.Request.URL.EscapedPath()
 			} else if param.Request.URL.RawQuery != "" {
 				query := param.Request.URL.Query().Encode()
 				path = param.Request.URL.EscapedPath() + relaycommon.SanitizeURLForLog("?"+query)

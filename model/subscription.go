@@ -580,6 +580,14 @@ func refreshSubscriptionUserGroupCache(userId int, operation string) {
 // expectedPaymentProvider guards against cross-gateway callback attacks (empty skips the check).
 // actualPaymentMethod updates the order's PaymentMethod to reflect the real payment type used (empty skips update).
 func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedPaymentProvider string, actualPaymentMethod string) error {
+	return completeSubscriptionOrder(tradeNo, providerPayload, expectedPaymentProvider, actualPaymentMethod, nil)
+}
+
+func CompleteEpaySubscriptionOrder(tradeNo string, providerPayload string, actualPaymentMethod string, callbackMoney string) error {
+	return completeSubscriptionOrder(tradeNo, providerPayload, PaymentProviderEpay, actualPaymentMethod, &callbackMoney)
+}
+
+func completeSubscriptionOrder(tradeNo string, providerPayload string, expectedPaymentProvider string, actualPaymentMethod string, callbackMoney *string) error {
 	if tradeNo == "" {
 		return errors.New("tradeNo is empty")
 	}
@@ -599,6 +607,9 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 		}
 		if expectedPaymentProvider != "" && order.PaymentProvider != expectedPaymentProvider {
 			return ErrPaymentMethodMismatch
+		}
+		if callbackMoney != nil && !epayCallbackAmountMatches(order.Money, *callbackMoney) {
+			return ErrEpayAmountMismatch
 		}
 		if order.Status == common.TopUpStatusSuccess {
 			return nil
