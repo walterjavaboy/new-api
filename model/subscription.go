@@ -608,6 +608,10 @@ func completeSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 		if expectedPaymentProvider != "" && order.PaymentProvider != expectedPaymentProvider {
 			return ErrPaymentMethodMismatch
 		}
+		if (expectedPaymentProvider == PaymentProviderEpay || callbackMoney != nil || order.PaymentProvider == PaymentProviderEpay) &&
+			!epayCallbackMethodMatches(order.PaymentMethod, actualPaymentMethod) {
+			return ErrPaymentMethodMismatch
+		}
 		if callbackMoney != nil && !epayCallbackAmountMatches(order.Money, *callbackMoney) {
 			return ErrEpayAmountMismatch
 		}

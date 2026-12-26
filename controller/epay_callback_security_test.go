@@ -20,6 +20,16 @@ import (
 )
 
 func TestEpayCallbacksVerifyMerchantAndAmount(t *testing.T) {
+	for _, paymentMethod := range []string{"alipay", "wxpay"} {
+		testEpayCallbacks(t, paymentMethod)
+	}
+}
+
+func testEpayCallbacks(t *testing.T, paymentMethod string) {
+	otherMethod := "wxpay"
+	if paymentMethod == "wxpay" {
+		otherMethod = "alipay"
+	}
 	for _, mode := range []string{epay.SignTypeMD5, epay.SignTypeRSA} {
 		for _, endpoint := range []struct {
 			path    string
@@ -29,7 +39,7 @@ func TestEpayCallbacksVerifyMerchantAndAmount(t *testing.T) {
 			{"/api/subscription/epay/notify", SubscriptionEpayNotify},
 			{"/api/subscription/epay/return", SubscriptionEpayReturn},
 		} {
-			t.Run(mode+endpoint.path, func(t *testing.T) {
+			t.Run(paymentMethod+"/"+mode+endpoint.path, func(t *testing.T) {
 				setupEpayCallbackTest(t)
 				originalLogDB := model.LOG_DB
 				t.Cleanup(func() { model.LOG_DB = originalLogDB })
@@ -64,13 +74,13 @@ func TestEpayCallbacksVerifyMerchantAndAmount(t *testing.T) {
 					require.NoError(t, db.Create(&plan).Error)
 					require.NoError(t, db.Create(&model.SubscriptionOrder{
 						UserId: 1, PlanId: 1, Money: 9.996, TradeNo: tradeNo,
-						PaymentMethod: "alipay", PaymentProvider: model.PaymentProviderEpay,
+						PaymentMethod: paymentMethod, PaymentProvider: model.PaymentProviderEpay,
 						Status: common.TopUpStatusPending,
 					}).Error)
 				} else {
 					require.NoError(t, db.Create(&model.TopUp{
 						UserId: 1, Amount: 2, Money: 9.996, TradeNo: tradeNo,
-						PaymentMethod: "alipay", PaymentProvider: model.PaymentProviderEpay,
+						PaymentMethod: paymentMethod, PaymentProvider: model.PaymentProviderEpay,
 						Status: common.TopUpStatusPending,
 					}).Error)
 				}
@@ -88,7 +98,7 @@ func TestEpayCallbacksVerifyMerchantAndAmount(t *testing.T) {
 				var signatures []string
 				send := func(method string, changes map[string]string) {
 					fields := map[string]string{
-						"type": "alipay", "money": "10.00", "name": "private-payment-product",
+						"type": paymentMethod, "money": "10.00", "name": "private-payment-product",
 						"out_trade_no": tradeNo, "trade_status": epay.StatusTradeSuccess,
 					}
 					maps.Copy(fields, changes)
@@ -147,6 +157,7 @@ func TestEpayCallbacksVerifyMerchantAndAmount(t *testing.T) {
 					{"money": "0.01"}, {"money": "10.01"}, {"money": ""},
 					{"money": "-10.00"}, {"money": "10.000"}, {"money": "NaN"},
 				}
+				invalid = append(invalid, map[string]string{"type": otherMethod}, map[string]string{"type": ""})
 				invalid = append(invalid, map[string]string{"pid": "other"}, map[string]string{"pid": ""})
 				for _, method := range []string{http.MethodGet, http.MethodPost} {
 					for _, changes := range invalid {
@@ -169,6 +180,7 @@ func TestEpayCallbacksVerifyMerchantAndAmount(t *testing.T) {
 				}
 				send(http.MethodGet, nil)
 				send(http.MethodGet, map[string]string{"money": "0.01"})
+				send(http.MethodPost, map[string]string{"type": otherMethod})
 				_, repeatedQuota, repeatedCount := state()
 				assert.Equal(t, quota, repeatedQuota)
 				assert.Equal(t, count, repeatedCount)

@@ -244,24 +244,45 @@ func TestRechargeEpayKeepsRedisAndDatabaseCreditInSync(t *testing.T) {
 	assert.Equal(t, 17, cached.Quota)
 }
 
-func TestRechargeEpayUpdatesPaymentMethodToActual(t *testing.T) {
-	truncateTables(t)
+func TestRechargeEpayRequiresOriginalPaymentMethod(t *testing.T) {
+	for _, pair := range [][2]string{{"alipay", "wxpay"}, {"wxpay", "alipay"}} {
+		t.Run(pair[0], func(t *testing.T) {
+			truncateTables(t)
 
-	oldQuotaPerUnit := common.QuotaPerUnit
-	common.QuotaPerUnit = 500000
-	t.Cleanup(func() { common.QuotaPerUnit = oldQuotaPerUnit })
+			oldQuotaPerUnit := common.QuotaPerUnit
+			common.QuotaPerUnit = 500000
+			t.Cleanup(func() { common.QuotaPerUnit = oldQuotaPerUnit })
 
-	user := insertUserForPaymentGuardTest(t, 503, 0)
-	order := createEpayTestOrder(t, user.Id, "EPAYTESTMETHOD", PaymentProviderEpay, common.TopUpStatusPending)
+			user := insertUserForPaymentGuardTest(t, 503, 0)
+			order := createEpayTestOrder(t, user.Id, "EPAYTESTMETHOD", PaymentProviderEpay, common.TopUpStatusPending)
+			require.NoError(t, DB.Model(&TopUp{}).Where("id = ?", order.Id).Update("payment_method", pair[0]).Error)
 
-	alreadyDone, err := RechargeEpay(order.TradeNo, "wxpay", "127.0.0.1", "10.00")
-	require.NoError(t, err)
-	assert.False(t, alreadyDone)
+			for _, actual := range []string{pair[1], "", "stripe"} {
+				_, err := RechargeEpay(order.TradeNo, actual, "127.0.0.1", "10.00")
+				require.ErrorIs(t, err, ErrPaymentMethodMismatch)
+				reloaded := GetTopUpByTradeNo(order.TradeNo)
+				require.NotNil(t, reloaded)
+				assert.Equal(t, pair[0], reloaded.PaymentMethod)
+				assert.Equal(t, common.TopUpStatusPending, reloaded.Status)
+				assert.Zero(t, getUserQuotaForPaymentGuardTest(t, user.Id))
+			}
 
-	reloaded := GetTopUpByTradeNo(order.TradeNo)
-	require.NotNil(t, reloaded)
-	assert.Equal(t, "wxpay", reloaded.PaymentMethod)
-	assert.Equal(t, 2*500000, getUserQuotaForPaymentGuardTest(t, user.Id))
+			alreadyDone, err := RechargeEpay(order.TradeNo, pair[0], "127.0.0.1", "10.00")
+			require.NoError(t, err)
+			assert.False(t, alreadyDone)
+
+			_, err = RechargeEpay(order.TradeNo, pair[1], "127.0.0.1", "10.00")
+			require.ErrorIs(t, err, ErrPaymentMethodMismatch)
+			alreadyDone, err = RechargeEpay(order.TradeNo, pair[0], "127.0.0.1", "10.00")
+			require.NoError(t, err)
+			assert.True(t, alreadyDone)
+
+			reloaded := GetTopUpByTradeNo(order.TradeNo)
+			require.NotNil(t, reloaded)
+			assert.Equal(t, pair[0], reloaded.PaymentMethod)
+			assert.Equal(t, 2*500000, getUserQuotaForPaymentGuardTest(t, user.Id))
+		})
+	}
 }
 
 func TestRechargeEpayRejectsForeignAndNonPendingOrders(t *testing.T) {

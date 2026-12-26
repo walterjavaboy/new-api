@@ -189,6 +189,12 @@ func epayCallbackAmountMatches(stored float64, callback string) bool {
 	return err == nil && actual.IsPositive() && actual.Equal(expected)
 }
 
+// epayCallbackMethodMatches requires the callback to use the payment method
+// selected when the order was created.
+func epayCallbackMethodMatches(stored string, actual string) bool {
+	return actual != "" && stored == actual
+}
+
 // RechargeEpay 原子完成易支付订单：订单行锁、状态校验、成功更新与用户额度增加
 // 在同一个事务内完成，因此同一订单的并发/重复回调（包括多实例部署下）最多充值一次。
 // alreadyDone=true 表示订单此前已完成，本次为幂等重复回调。
@@ -209,7 +215,7 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string, c
 		if err := lockForUpdate(tx).Where(refCol+" = ?", tradeNo).First(topUp).Error; err != nil {
 			return ErrTopUpNotFound
 		}
-		if topUp.PaymentProvider != PaymentProviderEpay {
+		if topUp.PaymentProvider != PaymentProviderEpay || !epayCallbackMethodMatches(topUp.PaymentMethod, actualPaymentMethod) {
 			return ErrPaymentMethodMismatch
 		}
 		if !epayCallbackAmountMatches(topUp.Money, callbackMoney) {
@@ -221,9 +227,6 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string, c
 		}
 		if topUp.Status != common.TopUpStatusPending {
 			return ErrTopUpStatusInvalid
-		}
-		if actualPaymentMethod != "" && topUp.PaymentMethod != actualPaymentMethod {
-			topUp.PaymentMethod = actualPaymentMethod
 		}
 		var quotaErr error
 		quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(
