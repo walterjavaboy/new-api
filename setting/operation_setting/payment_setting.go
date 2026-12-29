@@ -12,6 +12,9 @@ type PaymentSetting struct {
 	AmountOptions  []int           `json:"amount_options"`
 	AmountDiscount map[int]float64 `json:"amount_discount"` // 充值金额对应的折扣，例如 100 元 0.9 表示 100 元充值享受 9 折优惠
 
+	// 停止新建充值订单、套餐订单和兑换码自助充值。支付回调不受影响，已付款的订单仍会入账。
+	TopUpClosed bool `json:"topup_closed"`
+
 	ComplianceConfirmed    bool   `json:"compliance_confirmed"`
 	ComplianceTermsVersion string `json:"compliance_terms_version"`
 	ComplianceConfirmedAt  int64  `json:"compliance_confirmed_at"`
@@ -50,6 +53,10 @@ func init() {
 
 func GetPaymentSetting() *PaymentSetting {
 	return &paymentSetting
+}
+
+func IsTopUpClosed() bool {
+	return paymentSetting.TopUpClosed
 }
 
 func IsPaymentComplianceConfirmed() bool {

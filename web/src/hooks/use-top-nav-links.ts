@@ -74,8 +74,17 @@ export function useTopNavLinks(): TopNavLink[] {
 
   // Pricing
   const pricing = modules?.pricing
-  if (pricing && typeof pricing === 'object' && pricing.enabled) {
-    const requiresAuth = pricing.requireAuth && !isAuthed
+  const pricingRequiresAuth =
+    !!pricing && typeof pricing === 'object' && pricing.requireAuth && !isAuthed
+  // A closed site must not advertise prices to visitors who cannot sign up.
+  const hidePricing = pricingRequiresAuth && status?.topup_closed === true
+  if (
+    pricing &&
+    typeof pricing === 'object' &&
+    pricing.enabled &&
+    !hidePricing
+  ) {
+    const requiresAuth = pricingRequiresAuth
     links.push({ title: t('Model Square'), href: '/pricing', requiresAuth })
   }
 

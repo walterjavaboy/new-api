@@ -1,11 +1,28 @@
 package controller
 
 import (
+	"net/http"
 	"strings"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+
+	"github.com/gin-gonic/gin"
 )
+
+// RequireTopUpOpen guards every route that starts a payment or redeems a code.
+// Callback routes must not use it: orders paid before closing still have to be credited.
+func RequireTopUpOpen() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !operation_setting.IsTopUpClosed() {
+			c.Next()
+			return
+		}
+		text := common.NewMessage("Top-up is closed").Error()
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"success": false, "message": text, "data": text})
+	}
+}
 
 func isPaymentComplianceConfirmed() bool {
 	return operation_setting.IsPaymentComplianceConfirmed()

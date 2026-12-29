@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
+import { useStatus } from '@/hooks/use-status'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import {
@@ -39,6 +40,8 @@ import { usePricingData } from './hooks/use-pricing-data'
 
 export function Pricing() {
   const { t, i18n } = useTranslation()
+  const { status } = useStatus()
+  const topupClosed = status?.topup_closed === true
   const isWisglow = useSystemConfigStore(
     (state) =>
       state.config.systemName === 'Wisglow Token' &&
@@ -199,14 +202,16 @@ export function Pricing() {
                   {i18n.language.startsWith('zh')
                     ? '提供 DeepSeek 大模型 API 调用服务，用于智能对话、文本生成、内容总结和代码编写。价格以人民币计，按实际使用的 Token 扣费。'
                     : 'DeepSeek AI model API services for conversations, text generation, summaries, and coding. Prices are in CNY and charged by actual token usage.'}{' '}
-                  <a
-                    href='/wallet'
-                    className='text-foreground underline underline-offset-2'
-                  >
-                    {i18n.language.startsWith('zh')
-                      ? '充值购买服务'
-                      : 'Add funds'}
-                  </a>
+                  {!topupClosed && (
+                    <a
+                      href='/wallet'
+                      className='text-foreground underline underline-offset-2'
+                    >
+                      {i18n.language.startsWith('zh')
+                        ? '充值购买服务'
+                        : 'Add funds'}
+                    </a>
+                  )}
                 </>
               ) : (
                 t(
@@ -256,7 +261,9 @@ export function Pricing() {
                 tokenUnit={tokenUnit}
                 onTokenUnitChange={setTokenUnit}
                 showRechargePrice={showRechargePrice}
-                onRechargePriceChange={setShowRechargePrice}
+                onRechargePriceChange={
+                  topupClosed ? undefined : setShowRechargePrice
+                }
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}
                 quotaTypeFilter={quotaTypeFilter}

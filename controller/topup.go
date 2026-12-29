@@ -123,6 +123,15 @@ func GetTopUpInfo(c *gin.Context) {
 		"discount":                operation_setting.GetPaymentSetting().AmountDiscount,
 		"topup_link":              common.TopUpLink,
 	}
+	if operation_setting.IsTopUpClosed() {
+		data["topup_closed"] = true
+		for _, key := range []string{"enable_online_topup", "enable_stripe_topup", "enable_creem_topup", "enable_waffo_topup", "enable_waffo_pancake_topup", "enable_redemption"} {
+			data[key] = false
+		}
+		data["pay_methods"] = []map[string]string{}
+		data["waffo_pay_methods"] = nil
+		data["topup_link"] = ""
+	}
 	common.ApiSuccess(c, data)
 }
 

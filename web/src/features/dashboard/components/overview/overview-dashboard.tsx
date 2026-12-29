@@ -51,6 +51,7 @@ import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { fetchTokenKey, getApiKeys } from '@/features/keys/api'
 import type { ApiKey } from '@/features/keys/types'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { useStatus } from '@/hooks/use-status'
 import { getUserModels } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { MOTION_TRANSITION } from '@/lib/motion'
@@ -465,6 +466,8 @@ export function OverviewDashboard() {
   const setupGuideId = useId()
   const setupGuideToggleRef = useRef<HTMLButtonElement>(null)
   const user = useAuthStore((state) => state.auth.user)
+  const { status } = useStatus()
+  const topupClosed = status?.topup_closed === true
   const { items: apiInfoItems } = useApiInfo()
   const {
     apiInfo: showApiInfoPanel,
@@ -504,7 +507,7 @@ export function OverviewDashboard() {
     [apiKeysQuery.data]
   )
 
-  const startSteps = useMemo<StartStep[]>(
+  const allStartSteps = useMemo<StartStep[]>(
     () => [
       {
         title: t('Create API Key'),
@@ -529,6 +532,13 @@ export function OverviewDashboard() {
       },
     ],
     [preferredKey, remainQuota, requestCount, t, usedQuota]
+  )
+  const startSteps = useMemo(
+    () =>
+      topupClosed
+        ? allStartSteps.filter((step) => step.to !== '/wallet')
+        : allStartSteps,
+    [allStartSteps, topupClosed]
   )
 
   const quickActions = useMemo<QuickAction[]>(
